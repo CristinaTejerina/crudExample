@@ -4,37 +4,11 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/mock"
-
 	"crudExample/internal/application"
 	"crudExample/internal/domain"
+
+	"github.com/stretchr/testify/assert"
 )
-
-type UserRepoMock struct {
-	mock.Mock
-}
-
-func (m *UserRepoMock) Create(u domain.User) error {
-	args := m.Called(u)
-	return args.Error(0)
-}
-
-func (m *UserRepoMock) GetByID(id string) (domain.User, error) {
-	args := m.Called(id)
-	user, _ := args.Get(0).(domain.User)
-	return user, args.Error(1)
-}
-
-func (m *UserRepoMock) Update(u domain.User) error {
-	args := m.Called(u)
-	return args.Error(0)
-}
-
-func (m *UserRepoMock) Delete(id string) error {
-	args := m.Called(id)
-	return args.Error(0)
-}
 
 func TestCreateUser(t *testing.T) {
 	repo := new(UserRepoMock)
@@ -60,4 +34,40 @@ func TestGetUser_NotFound(t *testing.T) {
 	_, err := service.Get("99")
 
 	assert.Error(t, err)
+}
+
+func TestGetUser_Success(t *testing.T) {
+	repo := new(UserRepoMock)
+	service := application.NewUserService(repo)
+
+	repo.On("GetByID", "99").
+		Return(domain.User{ID: "99"}, nil).
+		Once()
+	_, err := service.Get("99")
+
+	assert.NoError(t, err)
+}
+
+func TestUpdateUser(t *testing.T) {
+	repo := new(UserRepoMock)
+	service := application.NewUserService(repo)
+
+	user := domain.User{ID: "99"}
+	repo.On("Update", user).Return(nil)
+
+	err := service.Update(user)
+
+	assert.NoError(t, err)
+}
+
+func TestDeleteUser(t *testing.T) {
+	repo := new(UserRepoMock)
+	service := application.NewUserService(repo)
+
+	user := domain.User{ID: "99"}
+	repo.On("Delete", user.ID).Return(nil)
+
+	err := service.Delete(user.ID)
+
+	assert.NoError(t, err)
 }

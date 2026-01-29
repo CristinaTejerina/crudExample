@@ -1,13 +1,12 @@
 package httpadapter
 
 import (
-	"encoding/json"
 	"net/http"
 
 	"crudExample/internal/application"
 	"crudExample/internal/domain"
 
-	"github.com/go-chi/chi/v5"
+	"github.com/gin-gonic/gin"
 )
 
 type UserHTTPHandler struct {
@@ -18,66 +17,66 @@ func NewUserHTTPHandler(service *application.UserService) *UserHTTPHandler {
 	return &UserHTTPHandler{service: service}
 }
 
-func (h *UserHTTPHandler) Routes() http.Handler {
-	r := chi.NewRouter()
-
-	r.Post("/users", h.Create)
-	r.Get("/users/{id}", h.Get)
-	r.Put("/users/{id}", h.Update)
-	r.Delete("/users/{id}", h.Delete)
-
-	return r
+func (h *UserHTTPHandler) RegisterRouters(r *gin.Engine) {
+	r.POST("/users", h.Create)
+	r.GET("/users/:id", h.Get)
+	r.PUT("/users/:id", h.Update)
+	r.DELETE("/users/:id", h.Delete)
 }
 
-func (h *UserHTTPHandler) Create(w http.ResponseWriter, r *http.Request) {
+func (h *UserHTTPHandler) Create(c *gin.Context) {
 	var user domain.User
-	if err := json.NewDecoder(r.Body).Decode(&user); err != nil {
-		http.Error(w, "invalid body", http.StatusBadRequest)
+
+	if err := c.ShouldBindJSON(&user); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body"})
 		return
 	}
 
 	if err := h.service.Create(user); err != nil {
-		http.Error(w, err.Error(), http.StatusConflict)
+		c.JSON(http.StatusConflict, gin.H{"error": err.Error()})
 		return
 	}
 
-	w.WriteHeader(http.StatusCreated)
+	c.Status(http.StatusCreated)
 }
 
-func (h *UserHTTPHandler) Get(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
+func (h *UserHTTPHandler) Get(c *gin.Context) {
+	id := c.Param("id")
 
 	user, err := h.service.Get(id)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusNotFound)
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(user)
+	c.JSON(http.StatusOK, user)
 }
 
-func (h *UserHTTPHandler) Update(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
+func (h *UserHTTPHandler) Update(c *gin.Context) {
+	id := c.Param("id")
 
 	var user domain.User
-	if err := json.NewDecoder(r.Body).Decode(&user); err != nil {
-		http.Error(w, "invalid body", http.StatusBadRequest)
+	if err := c.ShouldBindJSON(&user); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid body"})
 		return
 	}
 	user.ID = id
 
 	if err := h.service.Update(user); err != nil {
-		http.Error(w, err.Error(), http.StatusNotFound)
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		return
 	}
+
+	c.Status(http.StatusOK)
 }
 
-func (h *UserHTTPHandler) Delete(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
+func (h *UserHTTPHandler) Delete(c *gin.Context) {
+	id := c.Param("id")
 
 	if err := h.service.Delete(id); err != nil {
-		http.Error(w, err.Error(), http.StatusNotFound)
+		c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
 		return
 	}
+
+	c.Status(http.StatusOK)
 }
